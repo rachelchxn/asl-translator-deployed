@@ -4,15 +4,15 @@ import pandas as pd
 from matplotlib import pyplot as plt
 import mediapipe as mp
 import cv2
-import pickle
+
+from model_utils import load_model, extract_landmarks, predict_sign, get_box_position
 
 mp_drawing = mp.solutions.drawing_utils
 mp_holistic = mp.solutions.holistic
 mp_hands = mp.solutions.hands
 
 
-with open('asl.pkl', 'rb') as f:
-    model = pickle.load(f)
+model = load_model('asl.pkl')
 
 # real time webcam feed
 # getting the video capture device number varies from computer to computer
@@ -67,20 +67,12 @@ with mp_hands.Hands(
                 mp_drawing.draw_landmarks(
                     image, hand_landmarks, mp_hands.HAND_CONNECTIONS)
                 try:
-                    lm = hand_landmarks.landmark
-                    row = list(
-                        np.array([[landmark.x, landmark.y, landmark.z] for landmark in lm]).flatten())
+                    row = extract_landmarks(hand_landmarks)
 
-                    X = pd.DataFrame([row])
-                    asl_class = model.predict(X)[0]
-                    asl_prob = model.predict_proba(X)[0]
+                    asl_class, asl_confidence = predict_sign(model, row)
+                    asl_prob = model.predict_proba(pd.DataFrame([row]))[0]
 
-                    # Determine position based on hand type
-                    if h_type == 'Left':
-                        box_start = (0, 0)
-                    else:  # Left
-                        # Assuming width of your image minus the width of your box
-                        box_start = (image.shape[1] - 500, 0)
+                    box_start = get_box_position(h_type, image.shape[1])
 
                         # Get status box
                     overlay = image.copy()
